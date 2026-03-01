@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pop Mart Style - Catalog & Shop</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #000;
+            --accent: #ff0000;
+            --gray-light: #f5f5f5;
+            --text-muted: #888;
+        }
+
+        body { font-family: 'Kanit', sans-serif; margin: 0; background: #fff; }
+
+        /* Navbar */
+        nav {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 15px 5%; border-bottom: 1px solid #eee;
+            position: sticky; top: 0; background: white; z-index: 1000;
+        }
+        .logo { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+        .cart-status { position: relative; cursor: pointer; font-weight: bold; }
+        .cart-count { 
+            background: var(--accent); color: white; border-radius: 50%;
+            padding: 2px 7px; font-size: 12px; position: absolute; top: -10px; right: -15px;
+        }
+
+        /* Product Grid */
+        .container { padding: 40px 5%; }
+        .grid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); 
+            gap: 25px; 
+        }
+        /* ปรับปรุง Grid ให้เป็นแนวนอนและลากได้ */
+.grid { 
+    display: flex;             /* เปลี่ยนจาก grid เป็น flex */
+    overflow-x: auto;         /* ยอมให้เลื่อนแนวนอน */
+    scroll-behavior: smooth;
+    gap: 20px; 
+    padding: 20px 0;
+    cursor: grab;             /* เปลี่ยนเมาส์เป็นรูปมือจับ */
+    -ms-overflow-style: none;  /* ซ่อน scrollbar */
+    scrollbar-width: none; 
+}
+.grid::-webkit-scrollbar { display: none; } /* ซ่อน scrollbar สำหรับ Chrome */
+.grid:active { cursor: grabbing; }
+
+/* สไตล์สำหรับ Modal สมัครสมาชิก */
+.auth-btn {
+    background: none; border: 1px solid #000; padding: 5px 15px;
+    border-radius: 20px; cursor: pointer; margin-right: 15px; font-family: 'Kanit';
+}
+.auth-btn:hover { background: #000; color: #fff; }
+
+.auth-form input {
+    width: 100%; padding: 12px; margin: 8px 0;
+    border: 1px solid #eee; border-radius: 8px; box-sizing: border-box;
+}
+
+        .card { 
+            background: white; transition: 0.3s; cursor: pointer;
+            border: 1px solid transparent; border-radius: 12px; padding: 10px;
+        }
+        .card:hover { border-color: #eee; box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+
+        .img-box { 
+            width: 100%; aspect-ratio: 1/1; background: var(--gray-light);
+            border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+        }
+        .card h3 { font-size: 15px; margin: 15px 0 5px 0; height: 40px; overflow: hidden; }
+        .price { font-size: 18px; font-weight: bold; color: var(--primary); margin-bottom: 10px; }
+
+        /* Buttons */
+        .btn-buy {
+            width: 100%; background: var(--primary); color: white; border: none;
+            padding: 10px; border-radius: 5px; cursor: pointer; transition: 0.2s;
+        }
+        .btn-buy:hover { background: #333; }
+
+        /* Modal (หน้าต่างรายละเอียด) */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 2000; align-items: center; justify-content: center;
+        }
+.modal-content {
+    background: white;
+    width: 95%;
+    max-width: 850px; /* ขยายความกว้างเล็กน้อย */
+    border-radius: 20px;
+    display: flex;
+    flex-direction: row; /* บังคับให้แบ่งซ้ายขวา */
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.modal-left {
+    flex: 1.2; /* ให้ฝั่งรูปกว้างกว่านิดหน่อย */
+    background: #f8f8f8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-left img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain; /* ปรับจาก cover เป็น contain เพื่อไม่ให้รูปโดนตัด */
+    max-height: 500px;
+}
+
+.modal-right {
+    flex: 1;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+/* ปรับปรุงหน้าจอมือถือ */
+@media (max-width: 768px) {
+    .modal-content {
+        flex-direction: column;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+    .modal-left { min-height: 250px; }
+}
+    </style>
+</head>
+
+<div id="toast">เพิ่มสินค้าลงตะกร้าแล้ว! 🛒</div>
+
+<body>
+
+<nav>
+    <div class="logo">POP CATALOG</div>
+    <div style="display: flex; align-items: center;">
+        <div id="authSection">
+            <button class="auth-btn" onclick="openAuth()">เข้าสู่ระบบ</button>
+        </div>
+        
+        <div id="userProfile" style="display: none; align-items: center; gap: 15px;">
+            <div class="user-info">
+                <span id="displayUserName" style="font-weight: bold; color: var(--primary);"></span>
+                <div style="font-size: 12px; color: var(--accent);">
+                    ⭐ <span id="userPoints">0</span> Pt | 🎫 <span id="userCoupon">1</span> คูปอง
+                </div>
+            </div>
+            <button class="auth-btn" onclick="handleLogout()" style="font-size: 12px; padding: 3px 10px;">ออกจากระบบ</button>
+        </div>
+
+        <div class="cart-status" onclick="toggleCart()" style="margin-left: 20px;">
+            🛒 ตะกร้า <span class="cart-count" id="cartCount">0</span>
+        </div>
+    </div>
+</nav>
+
+<div id="user-points-info" style="display: none; margin-right: 20px; font-size: 14px; color: #555;">
+    ⭐ แต้มสะสม: <span id="userPoints" style="font-weight: bold; color: var(--accent);">0</span> Pt
+</div>
+
+<div id="authModal" class="modal">
+    <div class="modal-content" style="max-width: 400px; flex-direction: column; padding: 30px;">
+        <span class="close-btn" onclick="closeAuth()">&times;</span>
+        <h2 id="authTitle">เข้าสู่ระบบ</h2>
+        <div class="auth-form">
+            <input type="text" placeholder="ชื่อผู้ใช้หรืออีเมล">
+            <input type="password" placeholder="รหัสผ่าน">
+            <button class="btn-buy" onclick="handleAuth()">ตกลง</button>
+            <p style="text-align: center; font-size: 14px; margin-top: 15px;">
+                ยังไม่มีบัญชี? <a href="#" onclick="toggleAuth()">สมัครสมาชิกที่นี่</a>
+            </p>
+        </div>
+    </div>
+</div>
+</nav>
+
+<div class="container">
+    <h2>Art Toys & Beads</h2>
+    <div class="category-bar">
+        <div class="action-bar" style="margin-bottom: 30px;">
+    <input type="text" id="searchInput" placeholder="🔍 ค้นหาชื่อสินค้าที่ต้องการ..." onkeyup="searchProduct()" 
+        style="width: 100%; max-width: 500px; padding: 12px 20px; border-radius: 30px; border: 2px solid #eee; font-family: 'Kanit'; margin-bottom: 15px; outline: none; transition: 0.3s;">
+    
+    <div style="text-align: center;">
+        <button class="btn-gacha" onclick="playGacha()">
+            ✨ สุ่มกล่องจุ่มลุ้น Rare (฿350)
+        </button>
+    </div>
+</div>
+</div> 
+    <button class="cat-btn active" onclick="filterProduct('All', this)">ทั้งหมด</button>
+    <button class="cat-btn" onclick="filterProduct('Art Toy', this)">Art Toys</button>
+    <button class="cat-btn" onclick="filterProduct('Beads', this)">Beads</button>
+    
+</div>
+<div     class="search-container" style="margin-bottom: 20px;">
+    <div class="grid" id="productGrid"></div>
+</div>
+
+<div id="productModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <div class="modal-left" id="modalImg">ภาพสินค้า</div>
+        <div class="modal-right">
+            <h2 id="modalName">ชื่อสินค้า</h2>
+            <p id="modalDesc">รายละเอียดสินค้า...</p>
+            <div class="price" id="modalPrice">฿0.00</div>
+            <hr>
+            
+            <button class="btn-buy" id="modalAddBtn">เพิ่มลงตะกร้าสินค้า</button>
+            
+        </div>
+    </div>
+</div>
+
+
+<style>
+    /* สไตล์เพิ่มเติม */
+    .btn-google { background: #fff; border: 1px solid #ddd; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+    .points-badge { background: #fff3cd; color: #856404; padding: 5px 12px; border-radius: 20px; font-weight: bold; margin-right: 10px; }
+    .btn-gacha { background: #ff4757; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; animation: pulse 2s infinite; }
+    .category-bar {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 20px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+    
+}
+    /* Sidebar Style */
+    .cart-sidebar {
+        position: fixed; top: 0; right: -400px; width: 350px; height: 100%;
+        background: white; box-shadow: -5px 0 15px rgba(0,0,0,0.1);
+        z-index: 3000; transition: 0.4s; display: flex; flex-direction: column;
+    }
+    .cart-sidebar.open { right: 0; }
+  /* ตัวม่านดำด้านหลัง */
+.overlay {
+    display: none; 
+    position: fixed; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%;
+    background: rgba(0,0,0,0.5); 
+    z-index: 2500; /* น้อยกว่า sidebar */
+}
+
+/* ตัวแถบตะกร้าสินค้า */
+.cart-sidebar {
+    position: fixed; 
+    top: 0; 
+    right: -400px; 
+    width: 350px; 
+    height: 100%;
+    background: white; 
+    box-shadow: -5px 0 15px rgba(0,0,0,0.1);
+    z-index: 3000; /* 🌟 ต้องสูงที่สุดเพื่อให้กดปุ่มข้างในได้ */
+    transition: 0.4s; 
+    display: flex; 
+    flex-direction: column;
+}
+
+.cart-sidebar.open { 
+    right: 0; 
+}
+
+    /* Item in cart */
+    .cart-item { display: flex; justify-content: space-between; margin-bottom: 15px; font-size: 14px; }
+    .total-price { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin-bottom: 15px; }
+    .btn-checkout { 
+        width: 100%; background: var(--accent); color: white; border: none; 
+        padding: 15px; border-radius: 8px; font-weight: bold; cursor: pointer; 
+    }
+    .close-sidebar { cursor: pointer; font-size: 24px; }
+    .cat-btn {
+        padding: 8px 20px;
+        border: 1px solid #eee;
+        background: #fff;
+        border-radius: 25px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: 0.3s;
+        font-family: 'Kanit';
+    }
+
+    .cat-btn.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+    }
+
+    #userPoints {
+        transition: all 0.5s ease;
+        display: inline-block;
+    }
+    .points-earned-anim {
+        color: #4CAF50 !important;
+        transform: scale(1.2);
+    }
+
+    /* เพิ่ม Animation ให้การ์ดสินค้าค่อยๆ ปรากฏ */
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+        animation: fadeIn 0.4s ease-out;
+    }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+
+    /* คลาสเดิมของคุณที่มีอยู่แล้ว */
+    .img-box { 
+        width: 100%; 
+        aspect-ratio: 1/1; /* รักษาทรงสี่เหลี่ยมจัตุรัส */
+        background: var(--gray-light);
+        border-radius: 8px; 
+        overflow: hidden; /* ตัดส่วนที่ล้นออก */
+        display: flex; 
+        align-items: center; 
+        justify-content: center;
+    }
+
+    /* ✅ แก้ไขตรงนี้: เพิ่ม CSS สำหรับรูปภาพที่อยู่ข้างใน .img-box */
+    .img-box img {
+        width: 100%;       /* ขยายความกว้างให้เต็มกรอบ */
+        height: 100%;      /* ขยายความสูงให้เต็มกรอบ */
+        object-fit: cover; /* 🌟 สำคัญที่สุด: ปรับรูปให้พอดีกรอบโดยไม่เสียสัดส่วน (อาจจะโดนครอปนิดหน่อยแต่รูปไม่เบี้ยว) */
+        object-position: center; /* จัดให้กลางรูปอยู่ตรงกลางกรอบ */
+    }
+        /* ปุ่มปกติ */
+    .btn-buy {
+        cursor: pointer;
+        transition: 0.3s;
+    }
+
+    /* ปุ่มเมื่อของหมด */
+    .btn-buy:disabled {
+        background-color: #ccc; /* สีเทา */
+        cursor: not-allowed;    /* เปลี่ยนเมาส์เป็นรูปห้ามกด */
+        border: none;
+    }
+
+    /* ทำให้รูปสินค้าที่หมดเป็นสีขาวดำ (Optional) */
+    .img-box img {
+        transition: 0.3s;
+    }
+
+    .card { position: relative; }
+    .btn-buy:disabled {
+        background-color: #ddd !important;
+        color: #888 !important;
+    }
+.btn-gacha {
+    background: linear-gradient(45deg, #ff4757, #ff6b81);
+    color: white; border: none; padding: 12px 30px;
+    border-radius: 50px; font-weight: bold; cursor: pointer;
+    font-size: 16px; box-shadow: 0 4px 15px rgba(255, 71, 87, 0.3);
+    transition: 0.3s; animation: pulse 2s infinite;
+}
+.btn-gacha:hover { transform: scale(1.05); box-shadow: 0 6px 20px rgba(255, 71, 87, 0.5); }
+
+    .btn-gacha {
+        position: relative;
+        overflow: hidden;
+    }
+    .btn-gacha::after {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: rgba(255,255,255,0.2);
+        transform: rotate(45deg);
+        transition: 0.5s;
+        pointer-events: none;
+    }
+    .btn-gacha:hover::after {
+        left: 120%;
+    }
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+}
+
+#searchInput:focus { border-color: var(--primary); box-shadow: 0 0 10px rgba(0,0,0,0.05); }
+
+#userProfile {
+    background: #fdfdfd;
+    padding: 5px 15px;
+    border-radius: 50px;
+    border: 1px solid #eee;
+}
+
+.user-info {
+    text-align: right;
+    line-height: 1.2;
+}
+
+/* เพิ่มแอนิเมชั่นตอนแต้มเพิ่ม */
+@keyframes countUp {
+    from { transform: scale(1.2); color: #4CAF50; }
+    to { transform: scale(1); color: var(--accent); }
+}
+.update-anim {
+    animation: countUp 0.5s ease;
+}
+
+/* แอนิเมชั่นสั่นเขย่ากล่อง */
+@keyframes shakeBox {
+    0% { transform: translate(1px, 1px) rotate(0deg); }
+    10% { transform: translate(-1px, -2px) rotate(-1deg); }
+    30% { transform: translate(-3px, 0px) rotate(1deg); }
+    50% { transform: translate(3px, 2px) rotate(0deg); }
+    70% { transform: translate(-1px, -1px) rotate(1deg); }
+    100% { transform: translate(1px, 1px) rotate(0deg); }
+}
+
+.shaking { 
+    animation: shakeBox 0.2s infinite; 
+}
+
+/* หน้าต่างโชว์กล่องสุ่ม (Gacha Overlay) */
+.gacha-overlay {
+    display: none; /* เริ่มต้นให้ซ่อนไว้ */
+    position: fixed; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%;
+    background: rgba(0,0,0,0.9); /* สีดำโปร่งแสง 90% */
+    z-index: 9999; /* ต้องเลขสูงๆ เพื่อให้อยู่หน้าสุด */
+    flex-direction: column; 
+    align-items: center; 
+    justify-content: center;
+    color: white;
+    font-family: 'Kanit';
+}
+.mystery-box {
+    width: 200px; margin-bottom: 20px;
+    transition: 0.5s;
+}
+
+/* สไตล์สำหรับ Toast Notification */
+#toast {
+    visibility: hidden;
+    min-width: 250px;
+    background-color: #333;
+    color: #fff;
+    text-align: center;
+    border-radius: 8px;
+    padding: 16px;
+    position: fixed;
+    z-index: 10000;
+    left: 50%;
+    bottom: 30px;
+    transform: translateX(-50%);
+    font-size: 14px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+
+#toast.show {
+    visibility: visible;
+    animation: fadein 0.5s, fadeout 0.5s 2.5s;
+}
+
+@keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+@keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+</style>
+
+<script>
+    // --- 1. ข้อมูลสินค้า (Data) ---
+    // ตรวจสอบให้มั่นใจว่ามี id, category และ stock
+    const products = [
+        { id: 1, name: "JEDI Secret ", price: 199, category: "Art Toy", stock: 10, image: "https://scontent.fbkk22-1.fna.fbcdn.net/v/t39.30808-6/637727351_25261737230167514_8955869920064172723_n.jpg?_nc_cat=100&ccb=1-7&_nc_sid=7b2446&_nc_ohc=J-eJE-I8-K4Q7kNvwHSjK_X&_nc_oc=Adl4uGT_mpx4cCCF0UBfygsXptjK-HOqYVEe6PP4EMbzeQnmv-kInOvQL9R_a0SrZtQ&_nc_zt=23&_nc_ht=scontent.fbkk22-1.fna&_nc_gid=eRnLcPeXeO3GBDct5m4tFA&_nc_ss=8&oh=00_AfvV5rL8dDwiiXiAzgIXpXLuQZrsL6LAYcKdHKiioUAnsg&oe=69A8FFFD" },
+        { id: 2, name: "TUNG", price: 169, category: "Art Toy", stock: 2, image: "https://scontent.fbkk22-6.fna.fbcdn.net/v/t39.30808-6/634648729_25225115190496385_5353707938788601298_n.jpg?stp=cp6_dst-jpg_tt6&_nc_cat=102&ccb=1-7&_nc_sid=7b2446&_nc_ohc=p7dwEhfdxfgQ7kNvwFBsQ6l&_nc_oc=AdnWEMb99TCiQoGUqHR8ONhwy1XMj4eyMDzW0fC2LvPJlUBo4lI7gTw_dBNDCfjlgEQ&_nc_zt=23&_nc_ht=scontent.fbkk22-6.fna&_nc_gid=ijsyLIHcLuVNpE_hzQ5Kmw&_nc_ss=8&oh=00_AfsU-ypr9BIqch7n3z2O7fLX1WdXVhnY3Kc92D3p0QFrqg&oe=69A91F50" },
+        { id: 3, name: "ลูกปัด DIY พาสเทล", price: 89, category: "Beads", stock: 10, image: "https://www.moshimoshi.co.th/storage/product/6421000213-03.jpg" },
+        { id: 4, name: "DIMOO Retro Series", price: 320, category: "Art Toy", stock: 0, image: "https://www.moshimoshi.co.th/storage/product/6421000213-04.jpg" }
+    ];
+    let orderHistory = [];
+    let cart = [];
+    let isLoggedIn = false;
+    let userPoints = 0;
+    // เพิ่มตัวแปรเก็บข้อมูล User
+    let currentUser = {
+    name: "",
+    points: 0,
+    coupons: 1 // เริ่มต้นให้ 1 คูปองฟรี
+    };
+    
+    function openModal(name, price, img, id) {
+    document.getElementById('modalName').innerText = name;
+    document.getElementById('modalPrice').innerText = '฿' + price.toLocaleString();
+    // ใส่รูปภาพ
+    document.getElementById('modalImg').innerHTML = `<img src="${img}" style="width:100%; height:100%; object-fit:cover;">`;
+    
+    // ตั้งค่าปุ่มใน Modal
+    const addBtn = document.getElementById('modalAddBtn');
+    
+    // เช็คสต็อกก่อนเปิดปุ่ม
+    const product = products.find(p => p.id === id);
+    if (product && product.stock > 0) {
+        addBtn.disabled = false;
+        addBtn.innerText = "เพิ่มลงตะกร้าสินค้า";
+        addBtn.style.background = "black";
+        
+        // เมื่อคลิกปุ่มใน Modal
+        addBtn.onclick = function() {
+            addToCart(id); 
+            closeModal(); // เพิ่มเสร็จแล้วปิดหน้าต่างอัตโนมัติ
+        };
+    } else {
+        addBtn.disabled = true;
+        addBtn.innerText = "สินค้าหมด";
+        addBtn.style.background = "#ccc";
+    }
+
+    document.getElementById('productModal').style.display = 'flex';
+}
+
+    // --- 2. ฟังก์ชันแสดงสินค้า (Render) ---
+function renderProducts(items) {
+    const grid = document.getElementById('productGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    
+    items.forEach(p => {
+        const isOutOfStock = p.stock <= 0;
+        const item = document.createElement('div');
+        item.className = 'card';
+        
+        item.innerHTML = `
+            <div class="img-box" onclick="openModal('${p.name}', ${p.price}, '${p.image}', ${p.id})" style="position:relative;">
+                <img src="${p.image}" alt="${p.name}" style="width:100%; height:100%; object-fit:cover; ${isOutOfStock ? 'filter:grayscale(1); opacity:0.6;' : ''}">
+                ${isOutOfStock ? '<div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.7); color:white; padding:5px 10px; border-radius:5px; font-weight:bold; white-space:nowrap;">SOLD OUT</div>' : ''}
+            </div>
+            <h3 onclick="openModal('${p.name}', ${p.price}, '${p.image}', ${p.id})">${p.name}</h3>
+            <div class="price">฿${p.price.toLocaleString()}</div>
+            <button class="btn-buy" onclick="addToCart(${p.id})" ${isOutOfStock ? 'disabled style="background:#ccc;"' : ''}>
+                ${isOutOfStock ? 'สินค้าหมด' : 'ซื้อเลย'}
+            </button>
+        `;
+        grid.appendChild(item);
+    });
+}
+    function addToCart(id) {
+    const productIndex = products.findIndex(p => p.id === id);
+    const product = products[productIndex];
+
+    if (product.stock > 0) {
+        products[productIndex].stock--;
+        cart.push({...product});
+        
+        updateCartUI();
+        renderProducts(products);
+        document.getElementById('cartCount').innerText = cart.length;
+
+        // ✅ เพิ่มส่วนนี้: แสดง Toast Notification
+        const toast = document.getElementById("toast");
+        toast.innerText = `เพิ่ม ${product.name} ลงตะกร้าแล้ว! 🛒`;
+        toast.className = "show";
+        setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+
+    } else {
+        alert("ขออภัย สินค้าหมดแล้ว!");
+    }
+    saveData();
+}
+function updateCartUI() {
+    const cartList = document.getElementById('cartItems');
+    const totalElem = document.getElementById('totalAmount');
+    const potentialPointsElem = document.getElementById('potentialPoints');
+    
+    if (cart.length === 0) {
+        cartList.innerHTML = '<p style="text-align:center; color:#888; margin-top:50px;">ไม่มีสินค้าในตะกร้า</p>';
+        totalElem.innerText = '฿0';
+        potentialPointsElem.innerText = '0';
+        return;
+    }
+
+    let total = 0;
+    cartList.innerHTML = cart.map((item, index) => {
+        total += item.price;
+        return `
+            <div class="cart-item" style="display:flex; align-items:center; gap:10px; border-bottom:1px solid #f9f9f9; padding:10px 0;">
+                <img src="${item.image}" style="width:50px; height:50px; object-fit:cover; border-radius:5px;">
+                <div style="flex:1;">
+                    <div style="font-weight:bold;">${item.name}</div>
+                    <div style="color:var(--accent);">฿${item.price.toLocaleString()}</div>
+                </div>
+                <small onclick="removeItem(${index}, ${item.id})" style="color:red; cursor:pointer; background:#fff1f1; padding:2px 8px; border-radius:20px;">ลบ</small>
+            </div>`;
+    }).join('');
+
+    totalElem.innerText = '฿' + total.toLocaleString();
+    potentialPointsElem.innerText = Math.floor(total / 100); // คำนวณแต้ม (100 บาท = 1 แต้ม)
+}
+    function removeItem(index, productId) {
+        // คืนสต็อกเมื่อลบจากตะกร้า
+        const pIdx = products.findIndex(p => p.id === productId);
+        products[pIdx].stock++;
+        
+        cart.splice(index, 1);
+        updateCartUI();
+        renderProducts(products);
+        document.getElementById('cartCount').innerText = cart.length;
+        saveData();
+    }
+
+    // --- 4. ระบบสุ่มกาชา (Gacha) ---
+    function playGacha() {
+        const artToys = products.filter(p => p.category === 'Art Toy' && p.stock > 0);
+        if (artToys.length === 0) return alert("สินค้าสุ่มหมดแล้ว!");
+
+        alert("📦 ตึกตัก... ตึกตัก... กำลังสุ่ม!");
+        setTimeout(() => {
+            const luckyItem = artToys[Math.floor(Math.random() * artToys.length)];
+            addToCart(luckyItem.id);
+            alert(`✨ ยินดีด้วย! คุณสุ่มได้: ${luckyItem.name}`);
+        }, 600);
+    }
+
+    // --- 5. ระบบค้นหา (Search) ---
+    function searchProduct() {
+        const term = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = products.filter(p => p.name.toLowerCase().includes(term));
+        renderProducts(filtered);
+    }
+
+    // --- 6. ระบบชำระเงินและแต้ม ---
+function checkout() {
+    if (cart.length === 0) return alert("ตะกร้าว่างเปล่า!");
+
+    const total = cart.reduce((sum, item) => sum + item.price, 0);
+    const points = Math.floor(total / 100);
+
+    // 1. ใส่ข้อมูลลงในใบเสร็จ "ก่อน" ล้างตะกร้า
+    document.getElementById('receiptTotal').innerText = `฿${total.toLocaleString()}`;
+    document.getElementById('earnedPoints').innerText = points;
+    
+    document.getElementById('receiptItems').innerHTML = cart.map(item => `
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px;">
+            <span style="color:#555;">${item.name}</span>
+            <span style="font-weight:600;">฿${item.price.toLocaleString()}</span>
+        </div>
+    `).join('');
+
+    // 2. อัปเดตข้อมูล User
+    if (isLoggedIn) {
+        currentUser.points += points;
+        updateUserUI();
+    }
+
+    // 3. เคลียร์ตะกร้า
+    cart = [];
+    document.getElementById('cartCount').innerText = "0";
+    updateCartUI();
+    saveData();
+
+    // 4. แสดงใบเสร็จ
+    document.getElementById('receiptModal').style.display = 'flex';
+}
+
+function closeReceipt() {
+    document.getElementById('receiptModal').style.display = 'none';
+}
+
+    // ฟังก์ชันเปิด/ปิด UI ต่างๆ
+    function toggleCart() {
+    const sidebar = document.getElementById('cartSidebar');
+    const overlay = document.getElementById('overlay');
+    
+    // สลับคลาส open
+    sidebar.classList.toggle('open');
+    
+    // ถ้าเปิดอยู่ให้โชว์ overlay ถ้าปิดให้ซ่อน
+    if (sidebar.classList.contains('open')) {
+        overlay.style.display = 'block';
+    } else {
+        overlay.style.display = 'none';
+    }
+}
+
+    function openAuth() { document.getElementById('authModal').style.display = 'flex'; }
+    function closeAuth() { document.getElementById('authModal').style.display = 'none'; }
+
+// --- แก้ไขฟังก์ชัน Login ---
+function handleAuth() {
+    // ดึงค่าจากช่อง Input (สมมติว่าใส่ชื่ออะไรมาก็ได้)
+    const nameInput = document.querySelector('#authModal input[type="text"]').value;
+    
+    if (nameInput.trim() === "") {
+        alert("กรุณาใส่ชื่อผู้ใช้งาน");
+        return;
+    }
+
+    isLoggedIn = true;
+    saveData();
+    currentUser.name = nameInput;
+
+    // เปลี่ยนหน้าตา UI
+    document.getElementById('authSection').style.display = 'none';
+    document.getElementById('userProfile').style.display = 'flex';
+    document.getElementById('displayUserName').innerText = "สวัสดี, " + currentUser.name;
+    document.getElementById('userPoints').innerText = currentUser.points;
+    document.getElementById('userCoupon').innerText = currentUser.coupons;
+
+    alert("ยินดีต้อนรับคุณ " + currentUser.name + " เข้าสู่ระบบส่วนตัว!");
+    closeAuth();
+}
+
+function handleLogout() {
+    if(confirm("คุณต้องการออกจากระบบใช่หรือไม่?")) {
+        location.reload(); // รีเฟรชเพื่อเคลียร์ข้อมูล
+    }
+}
+
+function playGacha() {
+    if (!isLoggedIn) {
+        alert("🔒 กรุณาเข้าสู่ระบบก่อนร่วมสนุก!");
+        openAuth();
+        return;
+    }
+
+    const artToys = products.filter(p => p.category === 'Art Toy' && p.stock > 0);
+    
+    if (artToys.length === 0) {
+        alert("สินค้าในตู้หมดแล้ว!");
+        return;
+    }
+
+    if (currentUser.coupons > 0) {
+        if(confirm(`คุณมี ${currentUser.coupons} คูปอง ยืนยันการใช้สิทธิ์สุ่ม?`)) {
+            currentUser.coupons--;
+            document.getElementById('userCoupon').innerText = currentUser.coupons;
+            
+            // ✅ จุดสำคัญ: ต้องเรียกฟังก์ชันที่มีแอนิเมชั่นตรงนี้!
+            executeGacha(artToys); 
+        }
+    } else {
+        alert("คุณไม่มีคูปองเหลือแล้ว!");
+    }
+}
+function executeGacha(artToys) {
+    const display = document.getElementById('gachaDisplay');
+    const box = document.getElementById('visualBox');
+    const status = document.getElementById('gachaStatus');
+
+    display.style.display = 'flex';
+    box.classList.add('shaking');
+    status.innerText = "กำลังเขย่ากล่อง... ตึกตัก ตึกตัก";
+
+    setTimeout(() => {
+        box.classList.remove('shaking');
+        const luckyItem = artToys[Math.floor(Math.random() * artToys.length)];
+        
+        status.innerHTML = `ยินดีด้วย!<br><span style="color:#ff4757; font-size:1.5em;">${luckyItem.name}</span>`;
+        box.src = luckyItem.image;
+        box.style.transform = "scale(1.2)";
+
+        // หักสต็อกและบันทึกข้อมูล
+        const productIndex = products.findIndex(p => p.id === luckyItem.id);
+        if (productIndex !== -1) {
+            products[productIndex].stock--;
+        }
+        
+        // เพิ่มลงตะกร้า (เรียกครั้งเดียวพอ)
+        cart.push({...luckyItem}); 
+        updateCartUI();
+        renderProducts(products);
+        document.getElementById('cartCount').innerText = cart.length;
+        saveData();
+
+        setTimeout(() => {
+            display.style.display = 'none';
+            box.style.transform = "scale(1)";
+            box.src = "https://cdn-icons-png.flaticon.com/512/3081/3081840.png";
+        }, 2500);
+    }, 1500);
+}
+
+// --- สั่งให้ทำงานเมื่อโหลดหน้าเว็บ (จุดที่ขาดไป) ---
+    window.onload = () => {
+        loadData(); // ดึงข้อมูลเก่ามาก่อน
+        renderProducts(products); // แล้วค่อยวาดสินค้า
+    };
+
+    // --- เพิ่มฟังก์ชันกรองสินค้า (Filter) ให้ทำงานได้จริง ---
+    function filterProduct(category, btn) {
+        // เปลี่ยนสถานะปุ่ม Active
+        document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        // กรองข้อมูล
+        if (category === 'All') {
+            renderProducts(products);
+        } else {
+            const filtered = products.filter(p => p.category === category);
+            renderProducts(filtered);
+        }
+    } 
+
+    function closeModal() {
+        document.getElementById('productModal').style.display = 'none';
+    }
+
+</script>
+
+
+<script>
+// ฟังก์ชันบันทึกข้อมูลลง LocalStorage
+function saveData() {
+    const data = {
+        cart: cart,
+        currentUser: currentUser,
+        isLoggedIn: isLoggedIn,
+        products: products // บันทึกสต็อกที่เหลือด้วย
+    };
+    localStorage.setItem('popCatalogData', JSON.stringify(data));
+}
+
+// ฟังก์ชันดึงข้อมูลกลับมาเมื่อเปิดเว็บ
+function loadData() {
+    const saved = localStorage.getItem('popCatalogData');
+    if (saved) {
+        const data = JSON.parse(saved);
+        cart = data.cart;
+        currentUser = data.currentUser;
+        isLoggedIn = data.isLoggedIn;
+        
+        // อัปเดต UI ตามข้อมูลที่โหลดมา
+        if (isLoggedIn) {
+            updateUserUI();
+        }
+        updateCartUI();
+        document.getElementById('cartCount').innerText = cart.length;
+        renderProducts(products);
+    }
+}
+
+// ฟังก์ชันอัปเดตหน้าจอ User (แยกออกมาเพื่อให้เรียกใช้ง่ายขึ้น)
+function updateUserUI() {
+    document.getElementById('authSection').style.display = 'none';
+    document.getElementById('userProfile').style.display = 'flex';
+    document.getElementById('displayUserName').innerText = "สวัสดี, " + currentUser.name;
+    document.getElementById('userPoints').innerText = currentUser.points;
+    document.getElementById('userCoupon').innerText = currentUser.coupons;
+}
+
+</script>
+
+<footer style="background:#000; color:#fff; padding:40px 5%; text-align:center; margin-top:50px;">
+    <h2 style="letter-spacing:2px;">POP CATALOG</h2>
+    <p style="opacity:0.7;">แหล่งรวม Art Toys และอุปกรณ์ DIY ที่ใหญ่ที่สุด</p>
+    <div style="margin:20px 0; font-size:24px;">
+        <span style="margin:0 10px; cursor:pointer;">🌐</span>
+        <span style="margin:0 10px; cursor:pointer;">📸</span>
+        <span style="margin:0 10px; cursor:pointer;">📘</span>
+    </div>
+    <p style="font-size:12px; opacity:0.4;">© 2024 POP CATALOG THAILAND. All rights reserved.</p>
+</footer>
+<div id="gachaDisplay" class="gacha-overlay">
+    <div id="boxContainer">
+        <img src="https://cdn-icons-png.flaticon.com/512/3081/3081840.png" class="mystery-box" id="visualBox" style="width:200px;">
+    </div>
+    <h2 id="gachaStatus" style="text-align:center; margin-top:20px;">กำลังเขย่ากล่อง...</h2>
+</div>
+<div id="receiptModal" class="modal">
+    <div class="modal-content" style="max-width: 450px; flex-direction: column; padding: 0; border: none;">
+        <div style="background: #2ecc71; color: white; padding: 30px; text-align: center;">
+            <div style="font-size: 50px; margin-bottom: 10px;">check_circle</div>
+            <h2 style="margin:0;">ชำระเงินสำเร็จ!</h2>
+        </div>
+        
+        <div style="padding: 30px;">
+            <p style="text-align: center; color: #666; font-size: 14px;">ขอบคุณที่ใช้บริการ POP CATALOG</p>
+            
+            <div id="receiptItems" style="margin: 20px 0; border-top: 1px dashed #ddd; border-bottom: 1px dashed #ddd; padding: 15px 0;">
+                </div>
+
+            <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 20px; margin-bottom: 20px;">
+                <span>ยอดชำระทั้งสิ้น:</span>
+                <span id="receiptTotal" style="color: var(--accent);">฿0</span>
+            </div>
+
+            <div style="background: #fff9db; border: 1px solid #fab005; padding: 12px; border-radius: 10px; text-align: center; margin-bottom: 20px;">
+                🎉 คุณได้รับแต้มสะสมเพิ่ม <span id="earnedPoints" style="font-weight:bold;">0</span> Pt
+            </div>
+
+            <button class="btn-buy" onclick="location.reload()" style="width: 100%; padding: 15px; font-size: 16px;">กลับไปหน้าหลัก</button>
+        </div>
+    </div>
+</div>
+<div id="overlay" class="overlay" onclick="toggleCart()"></div>
+
+<div id="cartSidebar" class="cart-sidebar">
+    <div style="padding: 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee;">
+        <h2 style="margin:0;">ตะกร้าสินค้า</h2>
+        <span class="close-sidebar" onclick="toggleCart()">&times;</span>
+    </div>
+
+    <div id="cartItems" style="flex: 1; overflow-y: auto; padding: 20px;">
+        <p style="text-align:center; color:#888; margin-top:50px;">ไม่มีสินค้าในตะกร้า</p>
+    </div>
+
+    <div style="padding: 20px; border-top: 1px solid #eee;">
+        <div class="total-price">
+            <span>ยอดรวมทั้งหมด:</span>
+            <span id="totalAmount">฿0</span>
+        </div>
+        <div style="font-size: 12px; color: #4CAF50; margin-bottom: 10px;">
+            ✨ คุณจะได้รับแต้มสะสม: <span id="potentialPoints">0</span> Pt
+        </div>
+        <button class="btn-checkout" onclick="checkout()">ชำระเงิน / สั่งซื้อ</button>
+    </div>
+</div>
+
+</body>
+
+
+<div id="cartSidebar" class="cart-sidebar">
+    <div class="cart-header" style="display: flex; justify-content: space-between; align-items: center; padding: 20px; border-bottom: 1px solid #eee;">
+        <h3 style="margin: 0;">ตะกร้าสินค้าของคุณ</h3>
+        <span class="close-sidebar" onclick="toggleCart()" style="cursor: pointer; font-size: 28px;">&times;</span>
+    </div>
+    
+    <div id="cartItems" class="cart-items-list" style="flex: 1; overflow-y: auto; padding: 20px;">
+        </div>
+
+    <div class="cart-footer" style="padding: 20px; border-top: 1px solid #eee;">
+        <div class="total-price" style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 15px;">
+            <span>รวมทั้งหมด:</span>
+            <span id="totalAmount">฿0</span>
+        </div>
+        <button class="btn-checkout" onclick="checkout()" style="width: 100%; background: var(--accent); color: white; border: none; padding: 15px; border-radius: 8px; cursor: pointer; font-weight: bold;">
+            ยืนยันการสั่งซื้อ
+        </button>
+    </div>
+</div>
+<div id="overlay" class="overlay" onclick="toggleCart()"></div>
+
+    <div class="cart-footer">
+        <div class="total-price">
+            <span>ราคารวมทั้งหมด:</span>
+            <span id="totalAmount">฿0</span>
+        </div>
+        <button class="btn-checkout" onclick="checkout()">ไปที่หน้าชำระเงิน</button>
+    </div>
+</div>
+<div id="overlay" class="overlay" onclick="toggleCart()"></div>
+</html>
